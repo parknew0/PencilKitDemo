@@ -17,14 +17,13 @@ struct SqueezeDemoView: View {
     @State private var sandOutput: Double = 0   // 누적 분사량
     @State private var lastSqueezeAt: Date?
     @State private var swiftUIPhase: String = "—"
+    @State private var extraHapticTrigger: Int = 0
 
     // Parameters
     @State private var pumpStep: Double = 0.25  // squeeze 1회당 펌프 충전
     @State private var leakRate: Double = 0.15  // 초당 자연 누출
     @State private var pumpToSand: Double = 80  // 한 번 분사 시 sand 누적 양
-    @State private var hapticOnSqueeze: Bool = true
-
-    private let canvas = UIImpactFeedbackGenerator(style: .medium)
+    @State private var extraHapticOnSqueeze: Bool = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -48,6 +47,9 @@ struct SqueezeDemoView: View {
         .padding(12)
         .navigationTitle("Squeeze")
         .navigationBarTitleDisplayMode(.inline)
+        // 시스템이 이미 squeeze 자체 햅틱을 발동하지만, 펌프 누적 피드백을 추가로 줄 수 있음.
+        // UIImpactFeedbackGenerator 는 iPad 에서 동작하지 않으므로 SensoryFeedback 사용.
+        .sensoryFeedback(.pathComplete, trigger: extraHapticTrigger)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -77,7 +79,7 @@ struct SqueezeDemoView: View {
                             pumpLevel = min(1, pumpLevel + pumpStep)
                             sandOutput += pumpToSand
                             lastSqueezeAt = .now
-                            if hapticOnSqueeze { canvas.impactOccurred(intensity: 1.0) }
+                            if extraHapticOnSqueeze { extraHapticTrigger += 1 }
                         }
                     }
                 )
@@ -152,7 +154,9 @@ struct SqueezeDemoView: View {
             LabeledSlider(title: "초당 누출", value: $leakRate, range: 0...0.5)
             LabeledSlider(title: "1회 분사량 (g)", value: $pumpToSand, range: 10...300,
                           formatter: { String(format: "%.0f g", $0) })
-            Toggle("Squeeze 시 햅틱", isOn: $hapticOnSqueeze)
+            Toggle("Squeeze 종료 시 추가 햅틱 (.pathComplete)", isOn: $extraHapticOnSqueeze)
+            Text("시스템이 squeeze 누름/뗌 자체에는 별도 햅틱을 이미 발동합니다 (펜이 손에 있을 때). 이 토글은 그 위에 추가 펄스를 한 번 더 얹는 것.")
+                .font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))

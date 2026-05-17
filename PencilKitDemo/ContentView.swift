@@ -38,7 +38,7 @@ struct ContentView: View {
                         DemoRow(
                             icon: "waveform.path",
                             title: "Haptic (햅틱)",
-                            subtitle: "Canvas / Impact / Selection 햅틱 + 주기·세기 조절 한계 확인",
+                            subtitle: "Pencil Pro 햅틱은 .alignment / .pathComplete 2종만 가능 — 한계 확인",
                             tint: .purple
                         )
                     }
