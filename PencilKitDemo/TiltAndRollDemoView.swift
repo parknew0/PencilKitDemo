@@ -25,20 +25,19 @@ struct TiltAndRollDemoView: View {
     @State private var tiltInfluence: Double = 1.0
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             canvas
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            VStack(alignment: .leading, spacing: 14) {
+            DemoSidePanel(width: 340) {
                 pencilVisualizer
                 parameters
-                Spacer(minLength: 0)
                 PencilInputSummary(state: state)
             }
-            .frame(width: 340)
         }
         .padding(12)
         .navigationTitle("Tilt & Barrel Roll")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(role: .destructive) {
@@ -63,6 +62,16 @@ struct TiltAndRollDemoView: View {
                                onBegan: handleBegan,
                                onMoved: handleMoved,
                                onEnded: handleEnded)
+
+            VStack {
+                CanvasHint(title: "납작 붓으로 칠해보세요",
+                           subtitle: "Pencil 을 굴리고 기울이면 붓 자국이 변합니다",
+                           systemImage: "rotate.3d",
+                           tint: .blue)
+                    .padding(.top, 12)
+                Spacer()
+            }
+            .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }

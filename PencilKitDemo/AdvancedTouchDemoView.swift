@@ -27,20 +27,19 @@ struct AdvancedTouchDemoView: View {
     @State private var showPredicted: Bool = true
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             canvas
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            VStack(alignment: .leading, spacing: 14) {
+            DemoSidePanel(width: 340) {
                 legend
                 params
-                Spacer(minLength: 0)
                 PencilInputSummary(state: state)
             }
-            .frame(width: 340)
         }
         .padding(12)
         .navigationTitle("Advanced Touch")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(role: .destructive) {
@@ -85,6 +84,16 @@ struct AdvancedTouchDemoView: View {
                                      if !currentCoalesced.isEmpty { coalescedStrokes.append(currentCoalesced) }
                                      if !currentPredicted.isEmpty { predictedStrokes.append(currentPredicted) }
                                  })
+
+            VStack {
+                CanvasHint(title: "빠르게 그어 보세요",
+                           subtitle: "흰=raw · 초록=coalesced · 주황=predicted",
+                           systemImage: "dot.radiowaves.left.and.right",
+                           tint: .green)
+                    .padding(.top, 12)
+                Spacer()
+            }
+            .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }

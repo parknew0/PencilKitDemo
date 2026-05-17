@@ -46,19 +46,18 @@ struct PressureDemoView: View {
     @State private var sandRate: Double = 8       // particles per frame at full force
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             canvas
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            VStack(alignment: .leading, spacing: 14) {
+            DemoSidePanel(width: 320) {
                 parameters
-                Spacer(minLength: 0)
                 PencilInputSummary(state: state)
             }
-            .frame(width: 320)
         }
         .padding(12)
         .navigationTitle("Pressure")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(role: .destructive) {
@@ -99,6 +98,16 @@ struct PressureDemoView: View {
                                onBegan: handleBegan,
                                onMoved: handleMoved,
                                onEnded: handleEnded)
+
+            VStack {
+                CanvasHint(title: "필압으로 그려보세요",
+                           subtitle: "임계값을 넘으면 모래 입자가 떨어집니다",
+                           systemImage: "scribble.variable",
+                           tint: .orange)
+                    .padding(.top, 12)
+                Spacer()
+            }
+            .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }

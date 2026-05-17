@@ -29,6 +29,7 @@ struct PencilKitCanvasDemoView: View {
         }
         .padding(12)
         .navigationTitle("PencilKit Canvas")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(role: .destructive) {

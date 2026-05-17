@@ -21,19 +21,18 @@ struct HoverDemoView: View {
     @State private var zoomByZ: Bool = true
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             canvas
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            VStack(alignment: .leading, spacing: 14) {
+            DemoSidePanel(width: 340) {
                 parameters
-                Spacer(minLength: 0)
                 PencilInputSummary(state: state)
             }
-            .frame(width: 340)
         }
         .padding(12)
         .navigationTitle("Hover")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var canvas: some View {
@@ -60,15 +59,20 @@ struct HoverDemoView: View {
 
                 // 안내
                 VStack {
+                    CanvasHint(
+                        title: state.isHovering
+                            ? "호버 중"
+                            : "Pencil 을 화면 위 1cm 이내로",
+                        subtitle: state.isHovering
+                            ? "Pencil 을 흔들거나 굴려보세요"
+                            : "호버하면 유물이 회전합니다",
+                        systemImage: state.isHovering
+                            ? "hand.raised.fingers.spread.fill"
+                            : "hand.raised.fingers.spread",
+                        tint: .teal)
+                        .padding(.top, 12)
                     Spacer()
-                    Text(state.isHovering
-                         ? "호버 중 — Pencil 을 흔들거나 굴려보세요"
-                         : "Apple Pencil 을 화면 위 1cm 이내로 가져오세요")
-                        .font(.callout)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(.thinMaterial, in: Capsule())
                 }
-                .padding(.bottom, 12)
 
                 PencilTrackingView(state: state, allowsFingerInput: false)
             }

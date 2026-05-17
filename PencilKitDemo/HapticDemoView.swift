@@ -55,21 +55,20 @@ struct HapticDemoView: View {
     private let notifGen = UINotificationFeedbackGenerator()
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             canvas
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            VStack(alignment: .leading, spacing: 14) {
+            DemoSidePanel(width: 360) {
                 manualSection
                 paramSection
                 particleSection
-                Spacer(minLength: 0)
                 PencilInputSummary(state: state)
             }
-            .frame(width: 360)
         }
         .padding(12)
         .navigationTitle("Haptic")
+        .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.alignment, trigger: alignmentTrigger)
         .sensoryFeedback(.pathComplete, trigger: pathCompleteTrigger)
         .onAppear {
@@ -95,17 +94,32 @@ struct HapticDemoView: View {
         ZStack {
             RoundedRectangle(cornerRadius: 16).fill(Color(white: 0.08))
 
-            VStack(spacing: 10) {
-                Text("펜으로 캔버스를 그어보세요").foregroundStyle(.secondary)
-                Text("실기기 Pencil Pro 에서만 손잡이에서 햅틱이 느껴집니다")
-                    .font(.caption).foregroundStyle(.tertiary)
-                Text("최근 발동: \(fireCount) 회")
-                    .font(.system(.title3, design: .rounded).bold())
-                    .padding(.top, 8)
-                    .contentTransition(.numericText())
-                if let t = lastFireAt {
-                    Text(t, style: .time).font(.caption2).foregroundStyle(.tertiary)
+            VStack(spacing: 14) {
+                CanvasHint(title: "펜으로 캔버스를 그어보세요",
+                           subtitle: "실기기 Pencil Pro 에서만 손잡이에서 햅틱이 느껴집니다",
+                           systemImage: "waveform.path",
+                           tint: .purple)
+
+                VStack(spacing: 4) {
+                    Text("최근 발동")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                    Text("\(fireCount) 회")
+                        .font(.system(.largeTitle, design: .rounded).bold())
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText())
+                    if let t = lastFireAt {
+                        Text(t, style: .time)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
                 }
+                .padding(.horizontal, 22).padding(.vertical, 14)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(Color.purple.opacity(0.4), lineWidth: 1)
+                )
             }
             .allowsHitTesting(false)
 

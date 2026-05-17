@@ -27,7 +27,7 @@ struct SqueezeDemoView: View {
     private let canvas = UIImpactFeedbackGenerator(style: .medium)
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             visualization
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onPencilSqueeze { phase in
@@ -39,16 +39,15 @@ struct SqueezeDemoView: View {
                     }
                 }
 
-            VStack(alignment: .leading, spacing: 14) {
+            DemoSidePanel(width: 340) {
                 parameters
                 phaseLog
-                Spacer(minLength: 0)
                 PencilInputSummary(state: state)
             }
-            .frame(width: 340)
         }
         .padding(12)
         .navigationTitle("Squeeze")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -84,13 +83,19 @@ struct SqueezeDemoView: View {
                 )
 
                 VStack {
-                    HStack {
+                    HStack(alignment: .top) {
+                        CanvasHint(title: "Pencil Pro 손잡이를 꽉 쥐어보세요",
+                                   subtitle: "Squeeze 마다 펌프가 충전됩니다",
+                                   systemImage: "hand.pinch.fill",
+                                   tint: .pink)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 6) {
-                            tag("SwiftUI .onPencilSqueeze: \(swiftUIPhase)",
-                                color: swiftUIPhase == "active" ? .pink : .gray)
-                            tag("UIKit didReceiveSqueeze: \(state.squeezePhase.rawValue)",
-                                color: state.squeezePhase != .idle ? .pink : .gray)
+                            StatusChip(text: "SwiftUI: \(swiftUIPhase)",
+                                       tint: .pink,
+                                       active: swiftUIPhase == "active")
+                            StatusChip(text: "UIKit: \(state.squeezePhase.rawValue)",
+                                       tint: .pink,
+                                       active: state.squeezePhase != .idle)
                         }
                     }
                     Spacer()
@@ -125,24 +130,18 @@ struct SqueezeDemoView: View {
             .position(x: centerX, y: bottomY - 120)
 
             // 모래 분사 시각화
-            Text("📤 sand dispatched")
-                .font(.caption)
+            Text("sand dispatched")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.8))
                 .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(.thinMaterial, in: Capsule())
+                .background(.ultraThinMaterial, in: Capsule())
                 .position(x: centerX, y: bottomY + 60)
             Text(String(format: "%.0f g", sandOutput))
                 .font(.system(.title2, design: .rounded).bold())
+                .foregroundStyle(.white)
                 .position(x: centerX, y: bottomY + 100)
         }
         .allowsHitTesting(false)
-    }
-
-    private func tag(_ text: String, color: Color) -> some View {
-        Text(text)
-            .font(.caption).monospaced()
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(color.opacity(0.2), in: Capsule())
-            .foregroundStyle(color)
     }
 
     @ViewBuilder
