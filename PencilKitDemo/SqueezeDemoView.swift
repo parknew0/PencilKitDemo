@@ -35,7 +35,6 @@ struct SqueezeDemoView: View {
                     switch phase {
                     case .active:   swiftUIPhase = "active"
                     case .ended:    swiftUIPhase = "ended"
-                    case .cancelled:swiftUIPhase = "cancelled"
                     @unknown default: swiftUIPhase = "?"
                     }
                 }
