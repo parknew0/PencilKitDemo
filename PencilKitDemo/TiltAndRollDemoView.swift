@@ -23,6 +23,8 @@ struct TiltAndRollDemoView: View {
     @State private var azimuthInfluence: Double = 1.0
     @State private var rollInfluence: Double = 1.0
     @State private var tiltInfluence: Double = 1.0
+    @State private var showHoverPreview: Bool = true
+    @State private var hoverPreviewForce: Double = 0.7
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -63,9 +65,14 @@ struct TiltAndRollDemoView: View {
                                onMoved: handleMoved,
                                onEnded: handleEnded)
 
+            // 호버 프리뷰 — 펜이 화면 위에 떠 있을 때 닿으면 어떻게 그려질지 미리 표시
+            if showHoverPreview {
+                hoverBrushPreview
+            }
+
             VStack {
                 CanvasHint(title: "납작 붓으로 칠해보세요",
-                           subtitle: "Pencil 을 굴리고 기울이면 붓 자국이 변합니다",
+                           subtitle: "호버 시 다음에 그려질 모양이 점선으로 표시됩니다",
                            systemImage: "rotate.3d",
                            tint: .blue)
                     .padding(.top, 12)
@@ -74,6 +81,68 @@ struct TiltAndRollDemoView: View {
             .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    @ViewBuilder
+    private var hoverBrushPreview: some View {
+        if state.isHovering && !state.isTouching {
+            let angleRad: Double =
+                (useAzimuth ? Double(state.hoverAzimuthAngle) * azimuthInfluence : 0)
+              + (useRoll    ? Double(state.hoverRollAngle)    * rollInfluence    : 0)
+            let stretch: Double = useAltitude
+                ? 1.0 + (1 - Double(state.hoverAltitudeAngle) / (.pi/2)) * tiltInfluence
+                : 1.0
+            let f = max(0.4, hoverPreviewForce)
+            let length = brushLength * stretch * f
+            let width  = brushWidth * max(0.5, hoverPreviewForce)
+
+            // Z 거리에 따라 시각적 단서 (가까울수록 또렷, 멀수록 흐림)
+            let zNorm = min(1.0, max(0.0, Double(state.hoverZ) / 60.0))
+            let baseOpacity = 0.85 - zNorm * 0.5  // 0.85 → 0.35
+
+            ZStack {
+                // 채워진 반투명 (납작 붓 모양)
+                RoundedRectangle(cornerRadius: width / 2)
+                    .fill(Color.cyan.opacity(baseOpacity * 0.18))
+                    .frame(width: length, height: width)
+
+                // 외곽선 점선
+                RoundedRectangle(cornerRadius: width / 2)
+                    .stroke(Color.cyan.opacity(baseOpacity),
+                            style: StrokeStyle(lineWidth: 1.5,
+                                               lineCap: .round,
+                                               dash: [5, 4]))
+                    .frame(width: length, height: width)
+
+                // 회전 축 방향 표시 (붓의 긴 쪽)
+                Image(systemName: "arrowtriangle.right.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(Color.cyan.opacity(baseOpacity))
+                    .offset(x: length / 2 + 4)
+
+                // 중심 점
+                Circle()
+                    .fill(Color.cyan)
+                    .frame(width: 5, height: 5)
+            }
+            .rotationEffect(.radians(angleRad))
+            .position(state.hoverLocation)
+            .overlay(
+                // hover Z 거리를 보조 라벨로 표시
+                Text(String(format: "Z %.0f", state.hoverZ))
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(Color.cyan.opacity(0.8))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .position(x: state.hoverLocation.x,
+                              y: state.hoverLocation.y - 28)
+            )
+            .allowsHitTesting(false)
+            .animation(.linear(duration: 0.05), value: state.hoverLocation)
+            .animation(.linear(duration: 0.05), value: state.hoverAzimuthAngle)
+            .animation(.linear(duration: 0.05), value: state.hoverRollAngle)
+            .animation(.linear(duration: 0.05), value: state.hoverAltitudeAngle)
+        }
     }
 
     // 펜슬 3D 표현 (CSS 같은 3D 회전을 SwiftUI rotation3DEffect 로 구현)
@@ -146,6 +215,16 @@ struct TiltAndRollDemoView: View {
                           formatter: { String(format: "%.0f pt", $0) })
             LabeledSlider(title: "두께", value: $brushWidth, range: 1...30,
                           formatter: { String(format: "%.0f pt", $0) })
+
+            Divider().padding(.vertical, 2)
+            Text("호버 프리뷰").font(.headline)
+            Toggle("호버 시 다음 자국 미리보기", isOn: $showHoverPreview)
+            if showHoverPreview {
+                LabeledSlider(title: "프리뷰 가정 force",
+                              value: $hoverPreviewForce, range: 0.2...1)
+                Text("호버는 화면에서 약 1cm 이내. 거리가 멀수록 프리뷰가 흐려집니다.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))

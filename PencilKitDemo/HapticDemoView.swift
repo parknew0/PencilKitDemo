@@ -25,6 +25,7 @@
 
 import SwiftUI
 import UIKit
+import AudioToolbox
 
 enum PencilHapticKind: String, CaseIterable, Identifiable {
     case alignment    = ".alignment"
@@ -35,6 +36,28 @@ enum PencilHapticKind: String, CaseIterable, Identifiable {
         switch self {
         case .alignment:    return "짧고 가벼운 클릭"
         case .pathComplete: return "조금 더 또렷한 펄스"
+        }
+    }
+}
+
+/// iPad 본체 햅틱 모터가 없으므로 오디오/시각으로 대체하는 채널 종류.
+enum IPadAudioKind: String, CaseIterable, Identifiable {
+    case tock     = "Tock (1104)"
+    case tink     = "Tink (1103)"
+    case pop      = "Pop (1057)"
+    case beep     = "Beep (1255)"
+    case ping     = "Ping (1306)"
+    case keyType  = "Type (1305)"
+    var id: String { rawValue }
+
+    var soundID: SystemSoundID {
+        switch self {
+        case .tock:    return 1104
+        case .tink:    return 1103
+        case .pop:     return 1057
+        case .beep:    return 1255
+        case .ping:    return 1306
+        case .keyType: return 1305
         }
     }
 }
@@ -65,6 +88,13 @@ struct HapticDemoView: View {
     // 입자 크기 매핑
     @State private var sampleSizeMM: Double = 1.0
 
+    // iPad 본체 피드백 (햅틱 모터가 없으므로 오디오 + 시각으로 대체)
+    @State private var iPadAudioOn: Bool = false
+    @State private var iPadAudioKind: IPadAudioKind = .tock
+    @State private var iPadFlashOn: Bool = false
+    @State private var iPadFlashColor: Color = .purple
+    @State private var flashOpacity: Double = 0
+
     enum FireSource: String {
         case none = "—"
         case pencilBegin = "PENCIL BEGIN"
@@ -81,6 +111,7 @@ struct HapticDemoView: View {
             DemoSidePanel(width: 380) {
                 truthSection
                 manualSection
+                iPadFeedbackSection
                 repeatSection
                 drawSection
                 particleSection
@@ -112,6 +143,11 @@ struct HapticDemoView: View {
     private var canvas: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 16).fill(Color(white: 0.08))
+
+            // iPad 본체 시각 플래시 (햅틱 대체)
+            RoundedRectangle(cornerRadius: 16)
+                .fill(iPadFlashColor.opacity(flashOpacity * 0.45))
+                .allowsHitTesting(false)
 
             VStack(spacing: 14) {
                 CanvasHint(title: "Pencil 끝이 화면에 닿아 있어야 펜에서 울립니다",
@@ -228,6 +264,55 @@ struct HapticDemoView: View {
     }
 
     @ViewBuilder
+    private var iPadFeedbackSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "ipad").foregroundStyle(Color.cyan)
+                Text("iPad 본체 피드백").font(.headline)
+            }
+            Text("iPad 본체에는 햅틱 모터가 없습니다. 대신 스피커 클릭 사운드 + 화면 플래시로 '본체 피드백' 을 시뮬레이션합니다. 펜 햅틱과 동시에 발동 가능.")
+                .font(.caption).foregroundStyle(.secondary)
+
+            Toggle("스피커 클릭 사운드", isOn: $iPadAudioOn)
+            if iPadAudioOn {
+                Picker("사운드", selection: $iPadAudioKind) {
+                    ForEach(IPadAudioKind.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.menu)
+                Button {
+                    AudioServicesPlaySystemSound(iPadAudioKind.soundID)
+                } label: {
+                    Label("사운드 미리듣기", systemImage: "speaker.wave.2")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            Divider().padding(.vertical, 2)
+
+            Toggle("화면 플래시", isOn: $iPadFlashOn)
+            if iPadFlashOn {
+                HStack(spacing: 8) {
+                    Text("색").font(.callout)
+                    ForEach([Color.purple, .cyan, .yellow, .green, .red, .white], id: \.self) { c in
+                        Circle()
+                            .fill(c)
+                            .frame(width: 22, height: 22)
+                            .overlay(
+                                Circle().stroke(.white,
+                                                lineWidth: c == iPadFlashColor ? 2 : 0)
+                            )
+                            .onTapGesture { iPadFlashColor = c }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    @ViewBuilder
     private var repeatSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("연속 진동 시뮬레이션").font(.headline)
@@ -325,9 +410,24 @@ struct HapticDemoView: View {
         lastFireAt = .now
         lastFireSource = source
         lastFireKind = kind
+
+        // Pencil 햅틱 (.alignment / .pathComplete)
         switch kind {
         case .alignment:    alignmentTrigger += 1
         case .pathComplete: pathCompleteTrigger += 1
+        }
+
+        // iPad 본체 오디오 (대체 햅틱)
+        if iPadAudioOn {
+            AudioServicesPlaySystemSound(iPadAudioKind.soundID)
+        }
+
+        // iPad 본체 시각 플래시 (대체 햅틱)
+        if iPadFlashOn {
+            flashOpacity = 1.0
+            withAnimation(.easeOut(duration: 0.18)) {
+                flashOpacity = 0
+            }
         }
     }
 }

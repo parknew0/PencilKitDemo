@@ -19,22 +19,34 @@ struct SqueezeDemoView: View {
     @State private var swiftUIPhase: String = "—"
     @State private var extraHapticTrigger: Int = 0
 
+    // Squeeze hold 상태
+    @State private var isSqueezeHeld: Bool = false
+    @State private var heldSince: Date?
+    @State private var heldDuration: TimeInterval = 0
+    @State private var maxHoldDuration: TimeInterval = 0
+
     // Parameters
     @State private var pumpStep: Double = 0.25  // squeeze 1회당 펌프 충전
     @State private var leakRate: Double = 0.15  // 초당 자연 누출
     @State private var pumpToSand: Double = 80  // 한 번 분사 시 sand 누적 양
     @State private var extraHapticOnSqueeze: Bool = true
+    @State private var pauseDecayWhenHeld: Bool = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             visualization
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onPencilSqueeze { phase in
-                    // SwiftUI native modifier 도 같이 시연 (UIKit 경로와 중복으로 받음)
+                    // SwiftUI native modifier — .active 는 누르고 있는 동안 지속 발동.
                     switch phase {
-                    case .active:   swiftUIPhase = "active"
-                    case .ended:    swiftUIPhase = "ended"
-                    @unknown default: swiftUIPhase = "?"
+                    case .active:
+                        swiftUIPhase = "active"
+                        beginHold()
+                    case .ended:
+                        swiftUIPhase = "ended"
+                        endHold()
+                    @unknown default:
+                        swiftUIPhase = "?"
                     }
                 }
 
@@ -56,6 +68,7 @@ struct SqueezeDemoView: View {
                     phaseHistory = []
                     pumpLevel = 0
                     sandOutput = 0
+                    maxHoldDuration = 0
                 } label: { Label("Reset", systemImage: "arrow.counterclockwise") }
             }
         }
@@ -75,11 +88,19 @@ struct SqueezeDemoView: View {
                     onSqueeze: { phase in
                         phaseHistory.insert(.init(phase: phase.rawValue, time: .now), at: 0)
                         if phaseHistory.count > 20 { phaseHistory.removeLast() }
-                        if phase == .ended {
+
+                        // UIKit 경로에서도 hold 추적 (SwiftUI .onPencilSqueeze 와 같이 동작)
+                        switch phase {
+                        case .began, .changed:
+                            beginHold()
+                        case .ended:
+                            endHold()
                             pumpLevel = min(1, pumpLevel + pumpStep)
                             sandOutput += pumpToSand
                             lastSqueezeAt = .now
                             if extraHapticOnSqueeze { extraHapticTrigger += 1 }
+                        case .cancelled, .idle:
+                            endHold()
                         }
                     }
                 )
@@ -87,7 +108,7 @@ struct SqueezeDemoView: View {
                 VStack {
                     HStack(alignment: .top) {
                         CanvasHint(title: "Pencil Pro 손잡이를 꽉 쥐어보세요",
-                                   subtitle: "Squeeze 마다 펌프가 충전됩니다",
+                                   subtitle: "꽉 쥐고 있으면 누출이 멈춥니다",
                                    systemImage: "hand.pinch.fill",
                                    tint: .pink)
                         Spacer()
@@ -98,12 +119,25 @@ struct SqueezeDemoView: View {
                             StatusChip(text: "UIKit: \(state.squeezePhase.rawValue)",
                                        tint: .pink,
                                        active: state.squeezePhase != .idle)
+                            if isSqueezeHeld {
+                                StatusChip(text: String(format: "HELD %.2fs", heldDuration),
+                                           tint: .yellow,
+                                           active: true)
+                            }
                         }
                     }
                     Spacer()
                 }
                 .padding(12)
                 .allowsHitTesting(false)
+
+                // 홀드 중에는 펌프 주위에 노란 글로우
+                if isSqueezeHeld {
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(Color.yellow.opacity(0.6), lineWidth: 3)
+                        .padding(2)
+                        .allowsHitTesting(false)
+                }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -157,6 +191,29 @@ struct SqueezeDemoView: View {
             Toggle("Squeeze 종료 시 추가 햅틱 (.pathComplete)", isOn: $extraHapticOnSqueeze)
             Text("시스템이 squeeze 누름/뗌 자체에는 별도 햅틱을 이미 발동합니다 (펜이 손에 있을 때). 이 토글은 그 위에 추가 펄스를 한 번 더 얹는 것.")
                 .font(.caption).foregroundStyle(.secondary)
+
+            Divider().padding(.vertical, 2)
+            Text("Squeeze 홀드").font(.headline)
+            Toggle("꽉 쥐고 있는 동안 누출 정지", isOn: $pauseDecayWhenHeld)
+
+            HStack {
+                Text("현재 홀드").font(.callout)
+                Spacer()
+                Text(isSqueezeHeld
+                     ? String(format: "%.2fs", heldDuration)
+                     : "—")
+                    .font(.callout.monospaced())
+                    .foregroundStyle(isSqueezeHeld ? Color.yellow : .secondary)
+            }
+            HStack {
+                Text("최장 홀드 기록").font(.callout)
+                Spacer()
+                Text(String(format: "%.2fs", maxHoldDuration))
+                    .font(.callout.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+            Text("Pencil Pro squeeze 는 .began → (.changed) → .ended 흐름이며, .active(SwiftUI) / .changed(UIKit) 가 누르고 있는 동안 발동합니다. 따라서 '꽉 쥐고 유지' 상태를 감지할 수 있습니다.")
+                .font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
@@ -188,10 +245,35 @@ struct SqueezeDemoView: View {
     private func startTicker() {
         Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { _ in
             Task { @MainActor in
+                // Hold 상태 시 카운터 갱신, 누출은 정지
+                if isSqueezeHeld {
+                    if let since = heldSince {
+                        heldDuration = Date.now.timeIntervalSince(since)
+                    }
+                    if pauseDecayWhenHeld { return }
+                }
                 // 자연 누출
                 pumpLevel = max(0, pumpLevel - leakRate / 30.0)
             }
         }
+    }
+
+    private func beginHold() {
+        guard !isSqueezeHeld else { return }
+        isSqueezeHeld = true
+        heldSince = .now
+        heldDuration = 0
+    }
+
+    private func endHold() {
+        guard isSqueezeHeld else { return }
+        if let since = heldSince {
+            maxHoldDuration = max(maxHoldDuration,
+                                  Date.now.timeIntervalSince(since))
+        }
+        isSqueezeHeld = false
+        heldSince = nil
+        heldDuration = 0
     }
 
     private struct PhaseRecord {
